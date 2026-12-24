@@ -33,7 +33,7 @@ _Avoid_: Checkpoint, state
 Whatever a **Stage** with no **Substages** saves while incomplete, for its own recovery. No other **Stage** reads it.
 
 **Fingerprint**:
-A mark of the code that wrote a **Stage Record**, used to fail a **Run** early when the code no longer matches.
+A mark of a **Job's** **Stage** structure and persisted data shapes, but not its behaviour, used to fail a **Run** early when they no longer match what was written.
 
 **Output**:
 The result of a completed **Stage**, and the only way one **Stage** communicates with another.
