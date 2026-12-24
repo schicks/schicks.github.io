@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from conftest import FakeS3
 
 from stages import After, App, Conflict, FingerprintMismatch, LocalBackend, Stage
 
@@ -132,7 +133,15 @@ def test_bad_declarations_fail_on_startup(tmp_path: Path) -> None:
         App(LocalBackend(tmp_path), {"j": NoRun()})
 
 
-def test_cli_resumes_a_killed_process(tmp_path: Path) -> None:
+@pytest.mark.parametrize("where", ["local", "s3"])
+def test_cli_resumes_a_killed_process(
+    where: str, request: pytest.FixtureRequest, tmp_path: Path
+) -> None:
+    root, extra = str(tmp_path), dict[str, str]()
+    if where == "s3":
+        fake: FakeS3 = request.getfixturevalue("s3")
+        root, extra = f"s3://{fake.bucket}/runs", fake.env
+
     def run(**env: str) -> subprocess.CompletedProcess[str]:
         command = [sys.executable, str(EXAMPLE), "run", "export"]
         command += ["--params", '{"day": "d"}']
@@ -140,7 +149,7 @@ def test_cli_resumes_a_killed_process(tmp_path: Path) -> None:
             command,
             capture_output=True,
             text=True,
-            env={**os.environ, "STAGES_ROOT": str(tmp_path), **env},
+            env={**os.environ, **extra, "STAGES_ROOT": root, **env},
         )
 
     killed = run(CRASH_AFTER="2")

@@ -54,7 +54,7 @@ One Fingerprint covers the whole Job: its chain of Stages (names and order) and 
 
 ## Backends and command line
 
-- Storage sits behind a backend interface with conditional writes. S3 is the real one. A local filesystem one lets a Job run as a script and must reject stale writes the same way.
+- Storage sits behind a backend interface with conditional writes. S3 is the real one. A local filesystem one lets a Job run as a script and rejects stale writes the same way. S3 is the `s3` extra, using `If-Match` and `If-None-Match` on each write.
 - One App holds many Jobs: `python main.py run <job> --params '{…}'`.
 
 ## Out of scope
@@ -63,7 +63,6 @@ Resetting Stages, scheduling, retry policy, alerting, a UI, per-Job resources or
 
 ## Not built yet
 
-- The S3 backend.
 - Deployment to ECS or AWS Batch.
 
 ## To settle while building

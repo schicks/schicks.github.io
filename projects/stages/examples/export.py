@@ -1,6 +1,7 @@
 """A small Job. Try: python examples/export.py run export --params '{"day": "2026-01-01"}'
 
 Set CRASH_AFTER=2 to kill it partway through Download, then run it again.
+Records go in ./.stages, or wherever STAGES_ROOT says, which may be s3://bucket/prefix.
 """
 
 from __future__ import annotations
@@ -8,7 +9,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
-from stages import After, App, LocalBackend, Stage
+from stages import After, App, Backend, LocalBackend, Stage
 
 
 @dataclass(frozen=True)
@@ -43,8 +44,18 @@ class Report(Stage[Export, After[list[str], int], str]):
         return report
 
 
+def backend() -> Backend:
+    root = os.environ.get("STAGES_ROOT", ".stages")
+    if not root.startswith("s3://"):
+        return LocalBackend(root)
+    from stages.s3 import S3Backend
+
+    bucket, _, prefix = root.removeprefix("s3://").partition("/")
+    return S3Backend(bucket, prefix)
+
+
 app = App(
-    LocalBackend(os.environ.get("STAGES_ROOT", ".stages")),
+    backend(),
     {"export": Download().then(Count()).then(Report())},
 )
 

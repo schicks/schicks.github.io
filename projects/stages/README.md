@@ -15,8 +15,19 @@ python examples/export.py run export --params '{"day": "2026-01-01"}'
 | -------------- | --------------------------------------------- | ----------- |
 | `stage.py`     | `Stage`, `then`, `After`                      | nothing else |
 | `backend.py`   | `Backend` with conditional writes, local disk | nothing else |
+| `s3.py`        | the same `Backend` on a bucket                | backends    |
 | `persisted.py` | saves and loads one dataclass                 | backends    |
 | `runner.py`    | skipping, resuming, Fingerprints              | all of those |
 | `app.py`       | Jobs on a backend, with a command line        | runner      |
+
+## S3
+
+Install the extra (`pip install -e '.[s3]'`) and give the App an `S3Backend(bucket, prefix)` from `stages.s3`. The example takes `STAGES_ROOT=s3://bucket/prefix`.
+
+The role running a Job needs `s3:GetObject`, `s3:PutObject` and `s3:ListBucket`. Without `ListBucket`, S3 reports a missing record as access denied.
+
+If the SDK retries a write that had in fact succeeded, the retry is refused and the Run fails with `Conflict`. The next Run resumes normally.
+
+The tests use a fake S3 ([moto](https://github.com/getmoto/moto)), so they have not run against AWS.
 
 `tests/typing_checks.py` is never run: mypy and pyright check which wirings are accepted and rejected.
