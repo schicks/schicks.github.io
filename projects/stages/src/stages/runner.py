@@ -7,6 +7,7 @@ import dataclasses
 import hashlib
 import json
 import logging
+from datetime import UTC, datetime
 from typing import Any, Literal, cast, get_args, get_origin, get_type_hints
 
 from pydantic import TypeAdapter
@@ -32,6 +33,10 @@ class StageRecord:
     output: Any = None
     # True when the Output was After(prefix, x) and only x is stored.
     carried: bool = False
+    # Kept for `status`. Records written before these existed have none.
+    params: Any = None
+    first_started: datetime | None = None
+    last_written: datetime | None = None
 
 
 def _digest(value: object) -> str:
@@ -79,9 +84,12 @@ class Job:
             ]
         )
 
+    def instance_id(self, params: Any) -> str:
+        return _digest(self.params.dump_python(params, mode="json"))
+
     def run(self, backend: Backend, params: Any) -> Any:
         """Bring the Instance for these Params to done and return the Output."""
-        instance = f"{self.name}/{_digest(self.params.dump_python(params, mode='json'))}/"
+        instance = f"{self.name}/{self.instance_id(params)}/"
         self._check_fingerprints(backend, instance)
         value: Any = None
         for template in self.stages:
@@ -116,16 +124,19 @@ class Job:
         progress = _progress_types(stage)
         if record is None:
             record = StageRecord("started", 0, self.fingerprint)
+            record.first_started = datetime.now(UTC)
         else:
             for field, value in record.progress.items():
                 setattr(stage, field, TypeAdapter(progress[field]).validate_python(value))
         record.run_count += 1
+        record.params = self.params.dump_python(params, mode="json")
 
         def save() -> None:
             record.progress = {
                 field: TypeAdapter(t).dump_python(getattr(stage, field), mode="json")
                 for field, t in progress.items()
             }
+            record.last_written = datetime.now(UTC)
             stored.save(record)
 
         save()
