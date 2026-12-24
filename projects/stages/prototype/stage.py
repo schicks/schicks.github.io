@@ -3,48 +3,34 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Generic, TypeVar
 
-In = TypeVar("In", contravariant=True)
+Params = TypeVar("Params", contravariant=True)
+In = TypeVar("In")
 Out = TypeVar("Out")
-P = TypeVar("P")
-Q = TypeVar("Q")
-R = TypeVar("R")
-P_co = TypeVar("P_co", covariant=True)
-O_co = TypeVar("O_co", covariant=True)
+Next = TypeVar("Next")
+P = TypeVar("P", covariant=True)
+O = TypeVar("O", covariant=True)
 
 
 @dataclass(frozen=True)
-class After(Generic[P_co, O_co]):
-    """What has completed: everything before, then the latest Output."""
-
-    prefix: P_co
-    output: O_co
+class After(Generic[P, O]):
+    prefix: P
+    output: O
 
 
-class Stage(Generic[In, Out]):
-    def advance(self, prefix: In) -> Out:
+class Stage(Generic[Params, In, Out]):
+    def run(self, params: Params, prefix: In) -> Out:
         raise NotImplementedError
 
-    def then(self: Stage[P, Q], nxt: Stage[Q, R]) -> Stage[P, R]:
+    def then(self, nxt: Stage[Params, Out, Next]) -> Stage[Params, In, Next]:
         return _Then(self, nxt)
 
 
-class _Then(Stage[P, R]):
-    def __init__(self, first: Stage[P, Q], second: Stage[Q, R]) -> None:
-        def advance(prefix: P) -> R:
-            return second.advance(first.advance(prefix))
+class _Then(Stage[Params, In, Out]):
+    """run() here only hands on; the work is in the two parts."""
 
-        self._advance = advance
+    def __init__(self, first: Stage[Params, In, Next], second: Stage[Params, Next, Out]) -> None:
+        self.first = first
+        self.second = second
 
-    def advance(self, prefix: P) -> R:
-        return self._advance(prefix)
-
-
-class Step(Stage[P, After[P, R]]):
-    """What an author subclasses."""
-
-    def run(self, prefix: P) -> R:
-        raise NotImplementedError
-
-    def advance(self, prefix: P) -> After[P, R]:
-        print("running", type(self).__name__)  # persistence would go here
-        return After(prefix, self.run(prefix))
+    def run(self, params: Params, prefix: In) -> Out:
+        return self.second.run(params, self.first.run(params, prefix))

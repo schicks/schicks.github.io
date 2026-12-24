@@ -19,26 +19,22 @@ One attempt by a process to carry out an **Instance**. Later **Runs** pick up wh
 _Avoid_: Execution
 
 **Stage**:
-Work that can be composed with another **Stage**, one after the other, to make a **Stage**.
-_Avoid_: Task, operator
-
-**Step**:
-A **Stage** that is not composed of others. It is skipped once it has completed.
-_Avoid_: Substage, leaf
+Work that takes what the **Stage** before it hands on and produces an **Output**. Two **Stages** composed, one after the other, are a **Stage**.
+_Avoid_: Step, substage, task, operator
 
 **Prefix**:
-What has completed before a **Step**, through which it reads earlier **Outputs**. Not an S3 key prefix.
+What the previous **Stage** hands to the next: its **Output**, which may carry earlier ones forward. Not an S3 key prefix.
 
 **Stage Record**:
-The persisted standing of one **Step** in one **Instance**: its status, run count, **Fingerprint**, **Progress** and **Output**. It is shared by all **Runs**.
+The persisted standing of one uncomposed **Stage** in one **Instance**: its status, run count, **Fingerprint**, **Progress** and **Output**. It is shared by all **Runs**.
 _Avoid_: Checkpoint, state
 
 **Progress**:
-Whatever a **Step** saves while incomplete, for its own recovery. No other **Step** reads it.
+Whatever a **Stage** saves while incomplete, for its own recovery. No other **Stage** reads it.
 
 **Fingerprint**:
-A mark of a **Job's** chain of **Steps** and persisted data shapes, but not its behaviour, used to fail a **Run** early when they no longer match what was written.
+A mark of a **Job's** chain of **Stages** and persisted data shapes, but not its behaviour, used to fail a **Run** early when they no longer match what was written.
 
 **Output**:
-The result of a completed **Step**, and the only way one **Step** communicates with another.
+The result of a completed **Stage**, and the only way one **Stage** communicates with another.
 _Avoid_: Artifact, XCom

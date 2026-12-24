@@ -9,35 +9,43 @@ Terms are defined in [GLOSSARY.md](./GLOSSARY.md). This replaces Airflow for lon
 
 ## Stages
 
-- `a.then(b)` takes two Stages and returns a Stage. A Job is a Stage, registered under an explicit name.
-- An author writes a Step: a Stage with its own `run()`, which does only that Step's work. A composed Stage has no `run()` of its own, record or name.
-- Composition is linear and associative, so every Job is a flat chain of Steps, and a sub-chain is an ordinary value that can be reused. There is no messaging and no shared state.
-- A Step reads the Params and, through its Prefix, the Outputs of the Steps before it, with static types. It declares only as far back as it reads, and reaches further back by position (`prefix.prefix.output`).
-- A Step may store any fields it likes as Progress, save them while running and read them on restart. Fan-out and its recovery are the Step's responsibility.
+A Stage has a Params type, takes what the Stage before it handed on (its Prefix) and returns an Output:
+
+```python
+class Stage(Generic[Params, In, Out]):  # Params is contravariant
+    def run(self, params: Params, prefix: In) -> Out: ...
+    def then(self, nxt: Stage[Params, Out, Next]) -> Stage[Params, In, Next]: ...
+```
+
+- `a.then(b)` returns a Stage whose `run()` only calls `a` and `b`. A Job is a Stage, registered under an explicit name.
+- Composition is linear, so every Job is a flat chain of uncomposed Stages, and a sub-chain is an ordinary value that can be reused. There is no messaging and no shared state.
+- `b` may ask less of Params than `a` provides, never more, and the composed Stage takes `a`'s Params. So grouping can matter: a sub-chain headed by a Stage with narrow Params cannot take a later Stage that needs more.
+- A Stage sees exactly the previous Output. To keep earlier data available, a Stage carries it forward, for example by returning `After(prefix, value)`.
+- A Stage may store any fields it likes as Progress, save them while running and read them on restart. Fan-out and its recovery are the Stage's responsibility.
 
 ## Stage Record
 
-Each Step has one. A Step is itself the persisted dataclass.
+Each uncomposed Stage has one, and a composed Stage has none. A Stage is itself the persisted dataclass.
 
 | Field       | Meaning                                          |
 | ----------- | ------------------------------------------------ |
 | status      | `started` or `done`; no record means never started |
-| run count   | incremented when the Step starts                 |
+| run count   | incremented when the Stage starts                |
 | fingerprint | see below                                        |
-| output      | set when the Step completes                      |
-| progress    | the Step's own fields                            |
+| output      | set when the Stage completes                     |
+| progress    | the Stage's own fields                           |
 
-The address is `{job}/{params_hash}/{step}`. A Step's name comes from its class name, so two Steps of one class in a Job is an error when the Job loads. A Job is done when all its Steps are.
+The address is `{job}/{params_hash}/{stage}`. A Stage's name comes from its class name, so two Stages of one class in a Job is an error when the Job loads. A Job is done when all its Stages are. An `After` Output should save only its new value, so records do not repeat the history.
 
 ## Execution
 
-- The one guarantee: a Step is not re-executed after it completes. An incomplete Step may run again, so its author is responsible for making side effects safe to repeat.
+- The one guarantee: a Stage is not re-executed after it completes. An incomplete Stage may run again, so its author is responsible for making side effects safe to repeat.
 - There is no `failed` status, stored error or retry policy. An exception exits the process nonzero and the traceback goes to logs. A retry is a new Run.
 - Runners should avoid concurrent Runs of one Instance. Writes are conditional, so a stale writer fails instead of overwriting. There is no lease or heartbeat, so overlapping Runs can still repeat side effects.
 
 ## Fingerprint
 
-One Fingerprint covers the whole Job: its chain of Steps (names and order) and persisted data shapes, not its behaviour. The chain is known without running anything, so a Run checks existing records before executing anything and fails on a mismatch. A behaviour fix resumes normally. A change to structure or shape, even appending a Step, needs a clean space for that Instance, cleared by hand in the backend.
+One Fingerprint covers the whole Job: its chain of Stages (names and order) and persisted data shapes, not its behaviour. The chain is known without running anything, so a Run checks existing records before executing anything and fails on a mismatch. A behaviour fix resumes normally. A change to structure or shape, even appending a Stage, needs a clean space for that Instance, cleared by hand in the backend.
 
 ## Backends and command line
 
@@ -50,8 +58,7 @@ Resetting Stages, scheduling, retry policy, alerting, a UI, per-Job resources or
 
 ## To settle while building
 
-- The name `Step`.
-- How a Step receives Params with static types.
-- Ergonomics of the Prefix: its type grows with the distance read back (`After[After[object, list[str]], int]`), and a change inside a reused sub-chain can break a later Step's positional read, which the type checker reports.
+- Ergonomics of carrying data forward: reading far back is positional (`prefix.prefix.output`), and the types grow with the distance.
+- Whether `Stage` provides a default no-op `run()`, which only type-checks where there is nothing to return.
 - How Params are serialised before hashing.
 - What exactly goes into the Fingerprint.
