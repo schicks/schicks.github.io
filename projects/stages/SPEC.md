@@ -35,17 +35,16 @@ The address is `{job}/{params_hash}/{stage}/{substage}`. Names come from class n
 
 ## Fingerprint
 
-One Fingerprint covers the whole Job: its Stage structure (including names) and persisted data shapes, not its behaviour. A Run checks existing records before executing anything and fails on a mismatch. A behaviour fix resumes normally. A change to structure or shape, even appending a Stage, needs a clean space for that Instance.
+One Fingerprint covers the whole Job: its Stage structure (including names) and persisted data shapes, not its behaviour. A Run checks existing records before executing anything and fails on a mismatch. A behaviour fix resumes normally. A change to structure or shape, even appending a Stage, needs a clean space for that Instance, cleared by hand in the backend.
 
 ## Backends and command line
 
 - Storage sits behind a backend interface with conditional writes. S3 is the real one. A local filesystem one lets a Job run as a script and must reject stale writes the same way.
 - One entry point holds many Jobs: `python main.py run <job> --params '{…}'`.
-- `reset <job> --params … --from <stage>` deletes that Stage's record and every later one. For a Substage, this includes the records of the composites around it, which would otherwise be skipped.
 
 ## Out of scope
 
-Scheduling, retry policy, alerting, a UI, per-Job resources or secrets, and an infrastructure manifest. Stage structure stays statically declared so a manifest can be generated later.
+Resetting Stages, scheduling, retry policy, alerting, a UI, per-Job resources or secrets, and an infrastructure manifest. Stage structure stays statically declared so a manifest can be generated later.
 
 ## To settle while building
 
