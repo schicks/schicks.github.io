@@ -20,6 +20,10 @@ python examples/export.py run export --params '{"day": "2026-01-01"}'
 | `runner.py`    | skipping, resuming, Fingerprints              | all of those |
 | `app.py`       | Jobs on a backend, with a command line        | runner      |
 
+## Deploying
+
+See [deploy/](./deploy/README.md) for a sample AWS Batch job.
+
 ## S3
 
 Install the extra (`pip install -e '.[s3]'`) and give the App an `S3Backend(bucket, prefix)` from `stages.s3`. The example takes `STAGES_ROOT=s3://bucket/prefix`.

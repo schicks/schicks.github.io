@@ -61,10 +61,6 @@ One Fingerprint covers the whole Job: its chain of Stages (names and order) and 
 
 Resetting Stages, scheduling, retry policy, alerting, a UI, per-Job resources or secrets, and an infrastructure manifest. The chain stays statically declared so a manifest can be generated later.
 
-## Not built yet
-
-- Deployment to ECS or AWS Batch.
-
 ## To settle while building
 
 - Ergonomics of carrying data forward: reading far back is positional (`prefix.prefix.output`), and the types grow with the distance.

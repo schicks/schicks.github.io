@@ -1,0 +1,25 @@
+{
+  "jobDefinitionName": "stages-export",
+  "type": "container",
+  "platformCapabilities": ["FARGATE"],
+  "containerProperties": {
+    "image": "ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/stages-export:latest",
+    "command": ["python", "examples/export.py", "run", "export", "--params", "Ref::params"],
+    "environment": [{ "name": "STAGES_ROOT", "value": "s3://BUCKET/stages" }],
+    "jobRoleArn": "arn:aws:iam::ACCOUNT_ID:role/stages-export-job",
+    "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole",
+    "resourceRequirements": [
+      { "type": "VCPU", "value": "0.25" },
+      { "type": "MEMORY", "value": "512" }
+    ],
+    "networkConfiguration": { "assignPublicIp": "ENABLED" }
+  },
+  "retryStrategy": {
+    "attempts": 3,
+    "evaluateOnExit": [
+      { "onExitCode": "2", "action": "EXIT" },
+      { "onReason": "*", "action": "RETRY" }
+    ]
+  },
+  "timeout": { "attemptDurationSeconds": 3600 }
+}
