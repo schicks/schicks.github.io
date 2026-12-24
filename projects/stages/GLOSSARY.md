@@ -9,10 +9,13 @@ A definition of work, which is itself a single **Stage**.
 _Avoid_: DAG, pipeline, workflow
 
 **Params**:
-The input values that, together with the **Job**, determine which persisted **Stage Records** apply.
+The input values that, together with the **Job**, identify an **Instance**.
+
+**Instance**:
+A **Job** together with one set of **Params**. It is what **Stage Records** belong to.
 
 **Run**:
-One attempt by a process to carry out a **Job** for some **Params**. Later **Runs** pick up what earlier ones wrote.
+One attempt by a process to carry out an **Instance**. Later **Runs** pick up what earlier ones wrote.
 _Avoid_: Execution
 
 **Stage**:
@@ -23,8 +26,14 @@ _Avoid_: Task, step, operator
 A **Stage** composed inside another **Stage**, giving it internal recovery points.
 
 **Stage Record**:
-The persisted standing of one **Stage** for some **Params**: its status, retry data and **Output**. It is shared by all **Runs**.
+The persisted standing of one **Stage** in one **Instance**: its status, run count, **Fingerprint**, **Progress** and **Output**. It is shared by all **Runs**.
 _Avoid_: Checkpoint, state
+
+**Progress**:
+Whatever a **Stage** with no **Substages** saves while incomplete, for its own recovery. No other **Stage** reads it.
+
+**Fingerprint**:
+A mark of the code that wrote a **Stage Record**, used to fail a **Run** early when the code no longer matches.
 
 **Output**:
 The result of a completed **Stage**, and the only way one **Stage** communicates with another.
