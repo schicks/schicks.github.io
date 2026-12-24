@@ -48,7 +48,7 @@ Resetting Stages, scheduling, retry policy, alerting, a UI, per-Job resources or
 
 ## To settle while building
 
-- How composites are declared so that Substages see the outer Prefix with types intact. The prototype does not cover this.
+- The composite declaration. The prototype's `substages()` method keeps types intact, but its return annotation repeats the Prefix and Output types already given to `Composite`.
 - Ergonomics of the Prefix: a Stage names the previous class, reaching further back is `self.prefix.prefix`, and the Prefix exposes the earlier Stage's Progress unless its type is narrowed.
 - How a Stage receives Params with static types.
 - How Params are serialised before hashing.

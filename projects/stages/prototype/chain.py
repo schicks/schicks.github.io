@@ -6,7 +6,7 @@ from typing import Generic, Protocol, TypeVar, assert_type
 
 P = TypeVar("P")
 O = TypeVar("O")
-A = TypeVar("A")
+A_co = TypeVar("A_co", covariant=True)
 S = TypeVar("S")
 
 
@@ -20,10 +20,10 @@ class Stage(Generic[P, O]):
         raise NotImplementedError
 
 
-class Pipe(Generic[A]):
-    """A chain whose last Stage is A."""
+class Pipe(Generic[A_co]):
+    """A chain whose last Stage is A_co."""
 
-    def then(self, nxt: Callable[[A], S]) -> Pipe[S]:
+    def then(self, nxt: Callable[[A_co], S]) -> Pipe[S]:
         raise NotImplementedError
 
 
