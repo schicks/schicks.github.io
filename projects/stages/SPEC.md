@@ -5,7 +5,7 @@ Terms are defined in [GLOSSARY.md](./GLOSSARY.md). This replaces Airflow for lon
 ## Layers
 
 1. **Persisted dataclass.** A small primitive that only saves and loads a dataclass through a backend.
-2. **Stage.** Built on the primitive. A Step is itself the persisted dataclass, so its persisted form is its Stage Record.
+2. **Stage.** Built on the primitive. A Stage is itself the persisted dataclass, so its persisted form is its Stage Record.
 
 ## Stages
 
