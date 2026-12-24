@@ -17,13 +17,26 @@ python examples/export.py status export --params '{"day": "2026-01-01"}'
 
 | Module         | What it does                                  | Knows about |
 | -------------- | --------------------------------------------- | ----------- |
-| `stage.py`     | `Stage`, `then`, `After`                      | nothing else |
+| `stage.py`     | `Stage`, `then` or `\|`, `After`               | nothing else |
+| `lift.py`      | a function as a `Stage`                       | stages      |
 | `backend.py`   | `Backend` with conditional writes, local disk | nothing else |
 | `s3.py`        | the same `Backend` on a bucket                | backends    |
 | `persisted.py` | saves and loads one dataclass                 | backends    |
 | `runner.py`    | skipping, resuming, Fingerprints              | all of those |
 | `status.py`    | reads records back, without writing           | runner      |
 | `app.py`       | Jobs on a backend, with a command line        | runner      |
+
+## Writing a Job
+
+```python
+@lift
+def count(params: Export, prefix: list[str]) -> int:
+    return len(prefix)
+
+job = Download() | count
+```
+
+Subclass `Stage` when it needs Progress, as `Download` does. A lifted function's name is its record's name, so renaming it changes the Fingerprint.
 
 ## Deploying
 

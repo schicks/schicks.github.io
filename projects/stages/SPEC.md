@@ -22,6 +22,8 @@ class Stage(Generic[Params, In, Out]):  # Params is contravariant
 
 - `run()` does nothing by default, which is only valid where the Output is `None`.
 - The App reads the Params and Output types from `run()`'s annotations, so a Stage it runs needs concrete ones.
+- `a | b` is `a.then(b)`.
+- `lift(function)` makes a Stage from a named function of `(params, prefix)`. The function's name is the Stage's name, its annotations are the types and its return value is the persisted Output. It has no Progress; subclass `Stage` for that.
 - `a.then(b)` returns a Stage whose `run()` only calls `a` and `b`. A Job is a Stage, registered under an explicit name.
 - Composition is linear, so every Job is a flat chain of uncomposed Stages, and a sub-chain is an ordinary value that can be reused. There is no messaging and no shared state.
 - `b` may ask less of Params than `a` provides, never more, and the composed Stage takes `a`'s Params. So grouping can matter: a sub-chain headed by a Stage with narrow Params cannot take a later Stage that needs more.
@@ -42,7 +44,7 @@ Each uncomposed Stage has one, and a composed Stage has none.
 | params      | the Instance's Params, readable                   |
 | times       | when the Stage first started and was last written |
 
-The address is `{job}/{params_hash}/{stage}`. A Stage's name comes from its class name, so two Stages of one class in a Job is an error when the Job loads. A Job is done when all its Stages are. An `After(prefix, value)` Output saves only the value, so records do not repeat the history. Params cannot contain sets, which have no stable order to hash.
+The address is `{job}/{params_hash}/{stage}`. A Stage's name comes from its class name, or its function's when lifted, so two Stages of one class in a Job is an error when the Job loads. A Job is done when all its Stages are. An `After(prefix, value)` Output saves only the value, so records do not repeat the history. Params cannot contain sets, which have no stable order to hash.
 
 ## Execution
 

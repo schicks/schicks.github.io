@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
-from stages import After, App, Backend, LocalBackend, Stage
+from stages import After, App, Backend, LocalBackend, Stage, lift
 
 
 @dataclass(frozen=True)
@@ -32,16 +32,16 @@ class Download(Stage[Export, None, list[str]]):
         return self.fetched
 
 
-class Count(Stage[Export, list[str], After[list[str], int]]):
-    def run(self, params: Export, prefix: list[str]) -> After[list[str], int]:
-        return After(prefix, len(prefix))
+@lift
+def count(params: Export, prefix: list[str]) -> After[list[str], int]:
+    return After(prefix, len(prefix))
 
 
-class Report(Stage[Export, After[list[str], int], str]):
-    def run(self, params: Export, prefix: After[list[str], int]) -> str:
-        report = f"{prefix.output} files, first {prefix.prefix[0]}"
-        print(report)
-        return report
+@lift
+def report(params: Export, prefix: After[list[str], int]) -> str:
+    text = f"{prefix.output} files, first {prefix.prefix[0]}"
+    print(text)
+    return text
 
 
 def backend() -> Backend:
@@ -56,7 +56,7 @@ def backend() -> Backend:
 
 app = App(
     backend(),
-    {"export": Download().then(Count()).then(Report())},
+    {"export": Download() | count | report},
 )
 
 if __name__ == "__main__":

@@ -39,6 +39,10 @@ class Stage(Generic[Params, In, Out]):
     def then(self, nxt: Stage[Params, Out, Next]) -> Stage[Params, In, Next]:
         return _Then(self, nxt)
 
+    def __or__(self, nxt: Stage[Params, Out, Next]) -> Stage[Params, In, Next]:
+        """`a | b` is `a.then(b)`."""
+        return self.then(nxt)
+
     def parts(self) -> list[Stage[Params, object, object]]:
         """The uncomposed Stages, in the order they run."""
         return [cast("Stage[Params, object, object]", self)]

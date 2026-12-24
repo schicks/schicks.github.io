@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol, assert_type
 
-from stages import After, Stage
+from stages import After, Stage, lift
 
 
 class HasBucket(Protocol):
@@ -49,3 +49,25 @@ def rejected() -> None:
     Start().then(Report())  # type: ignore
     Download().then(Parse()).then(Report())  # type: ignore
     Download().then(Parse().then(Report()))  # type: ignore
+
+
+def size(params: HasBucket, prefix: list[str]) -> int:
+    return len(prefix)
+
+
+def one(params: HasBucket) -> int:
+    return 1
+
+
+def operator_accepted() -> None:
+    job = Start() | Download() | Parse() | Report()
+    assert_type(job, Stage[Export, None, str])
+    assert_type(lift(size), Stage[HasBucket, list[str], int])
+    assert_type(Start() | Download() | lift(size), Stage[Export, None, int])
+
+
+def operator_rejected() -> None:
+    Start() | Unrelated()  # type: ignore
+    Start() | Report()  # type: ignore
+    Start() | lift(size)  # type: ignore
+    lift(one)  # type: ignore
