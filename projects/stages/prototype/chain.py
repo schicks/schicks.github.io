@@ -4,9 +4,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Generic, Protocol, TypeVar, assert_type
 
+from typing_extensions import Self
+
 P = TypeVar("P")
 O = TypeVar("O")
-A_co = TypeVar("A_co", covariant=True)
 S = TypeVar("S")
 
 
@@ -19,19 +20,15 @@ class Stage(Generic[P, O]):
     def run(self) -> O:
         raise NotImplementedError
 
-
-class Pipe(Generic[A_co]):
-    """A chain whose last Stage is A_co."""
-
-    def then(self, nxt: Callable[[A_co], S]) -> Pipe[S]:
-        raise NotImplementedError
+    def then(self, nxt: Callable[[Self], S]) -> S:
+        return nxt(self)
 
 
-class Start: ...
+class Start(Stage[None, None]): ...
 
 
-def job() -> Pipe[Start]:
-    raise NotImplementedError
+def job() -> Start:
+    return Start(None)
 
 
 @dataclass
@@ -63,6 +60,8 @@ class Load(Stage[Transform, None]):
 class HasTable(Protocol):
     @property
     def output(self) -> Table: ...
+
+    def then(self, nxt: Callable[[Self], S]) -> S: ...
 
 
 PT = TypeVar("PT", bound=HasTable)

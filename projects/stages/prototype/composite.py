@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Generic, Protocol, TypeVar, assert_type
 
-from chain import HasTable, Pipe, Raw, Stage, Start, Table, job
+from chain import HasTable, Raw, Stage, Start, Table, job
 
 P = TypeVar("P")
 O = TypeVar("O")
@@ -19,7 +19,7 @@ class Composite(Stage[P, O]):
     """A Stage made of Substages. Its chain starts from its own Prefix."""
 
     @staticmethod
-    def substages(start: Pipe[P]) -> Pipe[Produces[O]]:
+    def substages(start: P) -> Produces[O]:
         raise NotImplementedError
 
 
@@ -48,7 +48,7 @@ class Count(Stage[Parse, Table]):
 
 class Ingest(Composite[Download, Table]):
     @staticmethod
-    def substages(start: Pipe[Download]) -> Pipe[Produces[Table]]:
+    def substages(start: Download) -> Produces[Table]:
         # Named steps must type-check too, not only a single return expression.
         parsed = start.then(Parse)
         counted = parsed.then(Count)
@@ -81,20 +81,20 @@ class Describe(Stage[Double[PT], Report]):
 
 class Reporting(Composite[PT, Report], Generic[PT]):
     @staticmethod
-    def substages(start: Pipe[PT]) -> Pipe[Produces[Report]]:
+    def substages(start: PT) -> Produces[Report]:
         return start.then(Double).then(Describe)
 
 
 class Publish(Composite[Ingest, Report]):
     @staticmethod
-    def substages(start: Pipe[Ingest]) -> Pipe[Produces[Report]]:
+    def substages(start: Ingest) -> Produces[Report]:
         return start.then(Reporting)
 
 
 # A whole Job as a single composite Stage.
 class Nightly(Composite[Start, Report]):
     @staticmethod
-    def substages(start: Pipe[Start]) -> Pipe[Produces[Report]]:
+    def substages(start: Start) -> Produces[Report]:
         return start.then(Download).then(Ingest).then(Publish)
 
 
@@ -107,19 +107,19 @@ def valid() -> None:
 # Wrong wiring, each of which must be rejected.
 class WrongOrder(Composite[Download, Table]):
     @staticmethod
-    def substages(start: Pipe[Download]) -> Pipe[Produces[Table]]:
+    def substages(start: Download) -> Produces[Table]:
         return start.then(Count)  # type: ignore
 
 
 class WrongResult(Composite[Download, Table]):
     @staticmethod
-    def substages(start: Pipe[Download]) -> Pipe[Produces[Table]]:
+    def substages(start: Download) -> Produces[Table]:
         return start.then(Parse)  # type: ignore
 
 
 class WrongDeclaration(Composite[Download, Table]):
     @staticmethod
-    def substages(start: Pipe[Download]) -> Pipe[Produces[Report]]:  # type: ignore
+    def substages(start: Download) -> Produces[Report]:  # type: ignore
         raise NotImplementedError
 
 
