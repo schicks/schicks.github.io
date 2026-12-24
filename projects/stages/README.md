@@ -23,6 +23,7 @@ python examples/export.py status export --params '{"day": "2026-01-01"}'
 | `s3.py`        | the same `Backend` on a bucket                | backends    |
 | `persisted.py` | saves and loads one dataclass                 | backends    |
 | `runner.py`    | skipping, resuming, Fingerprints              | all of those |
+| `job.py`, `deadline.py` | a Job's timeout, and enforcing it     | stages      |
 | `status.py`    | reads records back, without writing           | runner      |
 | `app.py`       | Jobs on a backend, with a command line        | runner      |
 
@@ -37,6 +38,14 @@ job = Download() | count
 ```
 
 Subclass `Stage` when it needs Progress, as `Download` does. A lifted function's name is its record's name, so renaming it changes the Fingerprint.
+
+## Timeouts
+
+```python
+App(backend, {"export": Job(Download() | count, timeout=timedelta(minutes=50))})
+```
+
+A Run that reaches the timeout gets `TimedOut` raised in it, so `finally` blocks and context managers run. If it is still going after the grace period (30 seconds by default), the process is killed. The CLI exits 124, unless threads a Stage left running are still alive after the grace period, when the signal ends the process. Catch `TimedOut` only to clean up, and re-raise it.
 
 ## Deploying
 

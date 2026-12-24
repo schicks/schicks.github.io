@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from datetime import timedelta
 
-from stages import After, App, Backend, LocalBackend, Stage, lift
+from stages import After, App, Backend, Job, LocalBackend, Stage, lift
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,8 @@ def backend() -> Backend:
 
 app = App(
     backend(),
-    {"export": Download() | count | report},
+    # Under the hour Batch allows an attempt, so the Run stops itself first.
+    {"export": Job(Download() | count | report, timeout=timedelta(minutes=50))},
 )
 
 if __name__ == "__main__":

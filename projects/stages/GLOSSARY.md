@@ -21,6 +21,9 @@ A **Job** together with one set of **Params**. It is what **Stage Records** belo
 One attempt by a process to carry out an **Instance**. Later **Runs** pick up what earlier ones wrote.
 _Avoid_: Execution
 
+**Timeout**:
+The longest one **Run** of a **Job** may last. An **Instance** left unfinished and quiet for longer is dead.
+
 **Stage**:
 Work that takes what the **Stage** before it hands on and produces an **Output**. Two **Stages** composed, one after the other, are a **Stage**.
 _Avoid_: Step, substage, task, operator

@@ -33,4 +33,4 @@ It shows what has been persisted, not what Batch is running.
 
 - **Params** are the whole JSON string, fixed at submission, so every attempt works on the same Instance.
 - **Retries:** a failed or killed attempt is run again, up to three in all, and skips finished Stages. Exit code 2, a bad command line, is not retried.
-- **Timeout:** each attempt gets an hour. Raise it for longer Jobs.
+- **Timeout:** the example Job stops itself after 50 minutes and exits 124, which is retried. Batch's hour is the backstop, so keep it longer than the Job's timeout and grace period.

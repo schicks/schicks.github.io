@@ -61,9 +61,15 @@ One Fingerprint covers the whole Job: its chain of Stages (names and order) and 
 - Storage sits behind a backend interface with conditional writes. S3 is the real one. A local filesystem one lets a Job run as a script and rejects stale writes the same way. S3 is the `s3` extra, using `If-Match` and `If-None-Match` on each write.
 - One App holds many Jobs: `python main.py run <job> --params '{…}'`.
 
+## Timeout
+
+A Job may declare the longest one Run may last: `Job(stage, timeout=…, grace=…)`. Each Run gets the whole timeout. At the timeout `TimedOut`, which is not an `Exception`, is raised in the Run so it can clean up. After the grace period the process is killed. Nothing is recorded: the Stage stays `started`, and a later Run resumes it.
+
+It uses `SIGALRM`, so a Job with a timeout runs only on Unix and on the main thread.
+
 ## Status
 
-`status <job>` lists the 20 most recently written Instances, newest first (`--limit N`, or 0 for all), and `--params` shows one Instance's Stages. Recency is the backend's modification time, so only the listed Instances' records are read, though every key is still listed. It only reads, and knows nothing of what is running: an unfinished Stage is `incomplete`, whether it is running or dead. An Instance written by a differently shaped Job is `outdated`.
+`status <job>` lists the 20 most recently written Instances, newest first (`--limit N`, or 0 for all), and `--params` shows one Instance's Stages. Recency is the backend's modification time, so only the listed Instances' records are read, though every key is still listed. It only reads, and knows nothing of what is running. An unfinished Instance is `incomplete`, or `dead` once it has been quiet for longer than the Job's timeout and grace period: every Run that could have written it must have ended. With no timeout it is never `dead`. This assumes the clocks agree. An Instance written by a differently shaped Job is `outdated`.
 
 The history is per Stage, not per Run: how often each Stage started, when it first did and when it was last written. A Run that skips everything leaves no trace.
 

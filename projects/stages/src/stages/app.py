@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import logging
+import signal
+import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -11,7 +13,9 @@ from pydantic import ValidationError
 
 from stages import status
 from stages.backend import Backend
-from stages.runner import Job
+from stages.deadline import EXIT_TIMED_OUT, TimedOut
+from stages.job import Job
+from stages.runner import LoadedJob
 from stages.stage import Stage
 
 
@@ -24,11 +28,15 @@ def _count(text: str) -> int:
 
 class App:
     def __init__(
-        self, backend: Backend, jobs: Mapping[str, Stage[Any, None, Any]]
+        self, backend: Backend, jobs: Mapping[str, Stage[Any, None, Any] | Job]
     ) -> None:
+        """A bare Stage is a Job with no timeout."""
         self.backend = backend
         # Every Job is checked here, so a badly declared one fails on startup.
-        self.jobs = {name: Job(name, stage) for name, stage in jobs.items()}
+        self.jobs = {
+            name: LoadedJob(name, job if isinstance(job, Job) else Job(job))
+            for name, job in jobs.items()
+        }
 
     def run(self, job: str, params: Any) -> Any:
         return self.jobs[job].run(self.backend, params)
@@ -74,7 +82,14 @@ class App:
 
         if args.command == "run":
             logging.basicConfig(level=logging.INFO, format="%(message)s")
-            job.run(self.backend, params)
+            try:
+                job.run(self.backend, params)
+            except TimedOut as error:
+                logging.getLogger("stages").error("%s", error)
+                # Threads a Stage left behind must not keep the process alive.
+                signal.signal(signal.SIGALRM, signal.SIG_DFL)
+                signal.setitimer(signal.ITIMER_REAL, job.grace.total_seconds())
+                sys.exit(EXIT_TIMED_OUT)
             return
 
         if params is not None:

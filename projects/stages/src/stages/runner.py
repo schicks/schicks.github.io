@@ -13,8 +13,10 @@ from typing import Any, Literal, cast, get_args, get_origin, get_type_hints
 from pydantic import TypeAdapter
 
 from stages.backend import Backend
+from stages.deadline import deadline
+from stages.job import Job
 from stages.persisted import Persisted
-from stages.stage import After, Stage
+from stages.stage import After
 from stages.types import AnyStage, output_type, params_type, shape
 
 log = logging.getLogger("stages")
@@ -51,14 +53,16 @@ def _progress_types(stage: AnyStage) -> dict[str, Any]:
     return {f.name: hints[f.name] for f in dataclasses.fields(stage)}
 
 
-class Job:
-    """A Stage registered under a name, checked and ready to run."""
+class LoadedJob:
+    """A Job under its name, checked and ready to run."""
 
-    def __init__(self, name: str, stage: Stage[Any, None, Any]) -> None:
+    def __init__(self, name: str, job: Job) -> None:
         if not name or "/" in name or name.startswith("."):
             raise ValueError(f"{name!r} is not a usable Job name")
         self.name = name
-        self.stages: list[AnyStage] = list(stage.parts())
+        self.timeout = job.timeout
+        self.grace = job.grace
+        self.stages: list[AnyStage] = list(job.stage.parts())
 
         names = [type(s).__name__ for s in self.stages]
         repeated = sorted({n for n in names if names.count(n) > 1})
@@ -90,12 +94,14 @@ class Job:
     def run(self, backend: Backend, params: Any) -> Any:
         """Bring the Instance for these Params to done and return the Output."""
         instance = f"{self.name}/{self.instance_id(params)}/"
-        self._check_fingerprints(backend, instance)
-        value: Any = None
-        for template in self.stages:
-            # A copy, so Progress never leaks from one Run into the next.
-            value = self._run_stage(backend, instance, copy.deepcopy(template), params, value)
-        return value
+        with deadline(self.timeout, self.grace):
+            self._check_fingerprints(backend, instance)
+            value: Any = None
+            for template in self.stages:
+                # A copy, so Progress never leaks from one Run into the next.
+                stage = copy.deepcopy(template)
+                value = self._run_stage(backend, instance, stage, params, value)
+            return value
 
     def _check_fingerprints(self, backend: Backend, instance: str) -> None:
         for key in backend.list(instance):

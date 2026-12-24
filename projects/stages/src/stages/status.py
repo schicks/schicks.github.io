@@ -4,20 +4,21 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 from stages.backend import Backend
 from stages.persisted import Persisted
-from stages.runner import Job, StageRecord
+from stages.runner import LoadedJob, StageRecord
 
 
 @dataclass(frozen=True)
 class StageStatus:
     name: str
-    # "incomplete" may be running right now or may have died.
-    state: Literal["done", "incomplete", "not started"]
+    # "incomplete" may be running right now or may have died. "dead" has been
+    # quiet for longer than the Job's timeout allows a Run to last.
+    state: Literal["done", "incomplete", "dead", "not started"]
     run_count: int = 0
     first_started: datetime | None = None
     last_written: datetime | None = None
@@ -28,7 +29,7 @@ class InstanceStatus:
     id: str
     params: Any
     # "outdated": written by a differently shaped Job, so a Run would refuse it.
-    state: Literal["done", "incomplete", "outdated"]
+    state: Literal["done", "incomplete", "dead", "outdated"]
     stages: list[StageStatus]
 
     @property
@@ -50,7 +51,7 @@ def _stage(name: str, record: StageRecord | None) -> StageStatus:
 
 
 def _instance(
-    job: Job, id: str, records: dict[str, StageRecord]
+    job: LoadedJob, id: str, records: dict[str, StageRecord]
 ) -> InstanceStatus:
     current = [type(s).__name__ for s in job.stages]
     outdated = any(r.fingerprint != job.fingerprint for r in records.values())
@@ -62,11 +63,25 @@ def _instance(
     params = next((r.params for r in records.values() if r.params is not None), None)
     if outdated:
         return InstanceStatus(id, params, "outdated", stages)
-    done = all(s.state == "done" for s in stages)
-    return InstanceStatus(id, params, "done" if done else "incomplete", stages)
+    if all(s.state == "done" for s in stages):
+        return InstanceStatus(id, params, "done", stages)
+    status = InstanceStatus(id, params, "incomplete", stages)
+    if not _is_dead(job, status.last_written):
+        return status
+    stages = [
+        replace(s, state="dead") if s.state == "incomplete" else s for s in stages
+    ]
+    return InstanceStatus(id, params, "dead", stages)
 
 
-def recent(job: Job, backend: Backend) -> list[str]:
+def _is_dead(job: LoadedJob, last_written: datetime | None) -> bool:
+    """Whether every Run that could have written this must have ended."""
+    if job.timeout is None or last_written is None:
+        return False
+    return datetime.now(UTC) - last_written > job.timeout + job.grace
+
+
+def recent(job: LoadedJob, backend: Backend) -> list[str]:
     """Every Instance id of the Job, most recently written first. Reads no records."""
     written: dict[str, datetime] = {}
     for key, modified in backend.list(f"{job.name}/").items():
@@ -75,7 +90,7 @@ def recent(job: Job, backend: Backend) -> list[str]:
     return sorted(written, key=lambda id: written[id], reverse=True)
 
 
-def read(job: Job, backend: Backend, ids: Sequence[str]) -> list[InstanceStatus]:
+def read(job: LoadedJob, backend: Backend, ids: Sequence[str]) -> list[InstanceStatus]:
     """The named Instances that have records, most recently written first."""
     found: dict[str, dict[str, StageRecord]] = {}
     for id in ids:
