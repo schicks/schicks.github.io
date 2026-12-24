@@ -22,6 +22,9 @@ _Avoid_: Execution
 A step of a **Job** that is skipped once it has completed. **Stages** compose only linearly.
 _Avoid_: Task, step, operator
 
+**Prefix**:
+What comes before a **Stage** in its **Job**, through which it reads earlier **Outputs**. Not an S3 key prefix.
+
 **Substage**:
 A **Stage** composed inside another **Stage**, giving it internal recovery points.
 
