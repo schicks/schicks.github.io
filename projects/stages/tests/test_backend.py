@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -21,8 +22,10 @@ def test_create_then_replace(backend: Backend) -> None:
     first = backend.write("a/b.json", b"1", None)
     second = backend.write("a/b.json", b"2", first)
     assert backend.read("a/b.json") == (b"2", second)
-    assert backend.list("a/") == ["a/b.json"]
-    assert backend.list("b/") == []
+    ((key, modified),) = backend.list("a/").items()
+    assert key == "a/b.json"
+    assert abs(datetime.now(UTC) - modified) < timedelta(minutes=1)
+    assert backend.list("b/") == {}
 
 
 def test_stale_writes_are_rejected(backend: Backend) -> None:

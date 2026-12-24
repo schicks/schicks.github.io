@@ -10,7 +10,8 @@ pytest && mypy && pyright
 CRASH_AFTER=2 python examples/export.py run export --params '{"day": "2026-01-01"}'
 python examples/export.py run export --params '{"day": "2026-01-01"}'
 
-python examples/export.py status export
+python examples/export.py status export             # the 20 most recent
+python examples/export.py status export --limit 0   # all
 python examples/export.py status export --params '{"day": "2026-01-01"}'
 ```
 

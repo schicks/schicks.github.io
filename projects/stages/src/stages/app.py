@@ -15,6 +15,13 @@ from stages.runner import Job
 from stages.stage import Stage
 
 
+def _count(text: str) -> int:
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError("cannot be negative")
+    return value
+
+
 class App:
     def __init__(
         self, backend: Backend, jobs: Mapping[str, Stage[Any, None, Any]]
@@ -26,11 +33,19 @@ class App:
     def run(self, job: str, params: Any) -> Any:
         return self.jobs[job].run(self.backend, params)
 
-    def status(self, job: str, params: Any = None) -> list[status.InstanceStatus]:
-        """What is persisted for every Instance of a Job, or for one Params."""
+    def status(
+        self, job: str, params: Any = None, limit: int | None = None
+    ) -> list[status.InstanceStatus]:
+        """What is persisted for one Params, or for the Job's Instances.
+
+        With a limit, only that many of the most recently written are read.
+        """
         chosen = self.jobs[job]
-        id = None if params is None else chosen.instance_id(params)
-        return status.read(chosen, self.backend, id)
+        if params is not None:
+            ids = [chosen.instance_id(params)]
+        else:
+            ids = status.recent(chosen, self.backend)[:limit]
+        return status.read(chosen, self.backend, ids)
 
     def main(self, argv: Sequence[str] | None = None) -> None:
         parser = argparse.ArgumentParser()
@@ -41,6 +56,12 @@ class App:
         show = commands.add_parser("status", help="show what Runs have persisted")
         show.add_argument("job", choices=sorted(self.jobs))
         show.add_argument("--params", help="show one Instance's Stages")
+        show.add_argument(
+            "--limit",
+            type=_count,
+            default=20,
+            help="how many Instances to list, newest first; 0 for all (default: 20)",
+        )
         args = parser.parse_args(argv)
 
         job = self.jobs[args.job]
@@ -56,10 +77,16 @@ class App:
             job.run(self.backend, params)
             return
 
-        statuses = self.status(args.job, params)
-        if not statuses:
+        if params is not None:
+            statuses = self.status(args.job, params)
+            print(status.detail(statuses[0]) if statuses else "no records")
+            return
+
+        ids = status.recent(job, self.backend)
+        shown = ids[: args.limit or None]
+        if not shown:
             print("no records")
-        elif params is None:
-            print(status.summary(statuses))
-        else:
-            print(status.detail(statuses[0]))
+            return
+        print(status.summary(status.read(job, self.backend, shown)))
+        if len(shown) < len(ids):
+            print(f"{len(shown)} of {len(ids)} Instances; --limit 0 shows all")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 import boto3
@@ -58,13 +59,14 @@ class S3Backend:
             raise
         return written["ETag"]
 
-    def list(self, prefix: str) -> list[str]:
+    def list(self, prefix: str) -> dict[str, datetime]:
         pages = self.client.get_paginator("list_objects_v2").paginate(
             Bucket=self.bucket, Prefix=self.prefix + prefix
         )
-        return sorted(
-            item["Key"].removeprefix(self.prefix)
+        found = sorted(
+            (item["Key"].removeprefix(self.prefix), item["LastModified"])
             for page in pages
             for item in page.get("Contents", [])
-            if "Key" in item
+            if "Key" in item and "LastModified" in item
         )
+        return dict(found)

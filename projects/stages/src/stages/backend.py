@@ -8,6 +8,7 @@ import os
 import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -28,8 +29,10 @@ class Backend(Protocol):
         """
         ...
 
-    def list(self, prefix: str) -> list[str]:
-        """Every key under the key prefix, which ends in a slash."""
+    def list(self, prefix: str) -> dict[str, datetime]:
+        """Every key under the key prefix, which ends in a slash, in key order,
+        with when it was last written. Must not read what is stored.
+        """
         ...
 
 
@@ -66,13 +69,16 @@ class LocalBackend:
             os.replace(temporary, path)
         return _version(data)
 
-    def list(self, prefix: str) -> list[str]:
-        found = (self.root / prefix).rglob("*")
-        return sorted(
-            path.relative_to(self.root).as_posix()
-            for path in found
+    def list(self, prefix: str) -> dict[str, datetime]:
+        found = sorted(
+            (path.relative_to(self.root).as_posix(), path)
+            for path in (self.root / prefix).rglob("*")
             if path.is_file() and path.suffix != ".tmp"
         )
+        return {
+            key: datetime.fromtimestamp(path.stat().st_mtime, UTC)
+            for key, path in found
+        }
 
     @contextmanager
     def _lock(self) -> Generator[None]:

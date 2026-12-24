@@ -61,7 +61,7 @@ One Fingerprint covers the whole Job: its chain of Stages (names and order) and 
 
 ## Status
 
-`status <job>` lists every Instance with persisted records, and `--params` shows one Instance's Stages. It only reads, and knows nothing of what is running: an unfinished Stage is `incomplete`, whether it is running or dead. An Instance written by a differently shaped Job is `outdated`.
+`status <job>` lists the 20 most recently written Instances, newest first (`--limit N`, or 0 for all), and `--params` shows one Instance's Stages. Recency is the backend's modification time, so only the listed Instances' records are read, though every key is still listed. It only reads, and knows nothing of what is running: an unfinished Stage is `incomplete`, whether it is running or dead. An Instance written by a differently shaped Job is `outdated`.
 
 The history is per Stage, not per Run: how often each Stage started, when it first did and when it was last written. A Run that skips everything leaves no trace.
 

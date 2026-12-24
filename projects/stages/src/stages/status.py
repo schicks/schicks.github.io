@@ -66,16 +66,24 @@ def _instance(
     return InstanceStatus(id, params, "done" if done else "incomplete", stages)
 
 
-def read(job: Job, backend: Backend, id: str | None = None) -> list[InstanceStatus]:
-    """Every Instance of the Job, or just one, most recently written first."""
-    prefix = f"{job.name}/" if id is None else f"{job.name}/{id}/"
+def recent(job: Job, backend: Backend) -> list[str]:
+    """Every Instance id of the Job, most recently written first. Reads no records."""
+    written: dict[str, datetime] = {}
+    for key, modified in backend.list(f"{job.name}/").items():
+        id = key.split("/")[1]
+        written[id] = max(modified, written.get(id, modified))
+    return sorted(written, key=lambda id: written[id], reverse=True)
+
+
+def read(job: Job, backend: Backend, ids: Sequence[str]) -> list[InstanceStatus]:
+    """The named Instances that have records, most recently written first."""
     found: dict[str, dict[str, StageRecord]] = {}
-    for key in backend.list(prefix):
-        record = Persisted(backend, key, StageRecord).load()
-        if record is None:
-            continue
-        _, instance, file = key.split("/")
-        found.setdefault(instance, {})[file.removesuffix(".json")] = record
+    for id in ids:
+        for key in backend.list(f"{job.name}/{id}/"):
+            record = Persisted(backend, key, StageRecord).load()
+            if record is not None:
+                file = key.rsplit("/", 1)[1]
+                found.setdefault(id, {})[file.removesuffix(".json")] = record
     statuses = [_instance(job, i, records) for i, records in found.items()]
 
     def written(status: InstanceStatus) -> float:

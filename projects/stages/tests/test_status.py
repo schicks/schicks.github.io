@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -85,3 +86,43 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     app(tmp_path).main(["status", "j", "--params", '{"day": "a"}'])
     out = capsys.readouterr().out
     assert "Second" in out and "STARTS" in out
+
+
+class Counting(LocalBackend):
+    reads = 0
+
+    def read(self, key: str) -> tuple[bytes, str] | None:
+        self.reads += 1
+        return super().read(key)
+
+
+def test_limit_reads_only_the_most_recent(tmp_path: Path) -> None:
+    for age, day in enumerate(["newest", "middle", "oldest"]):
+        app(tmp_path).run("j", Params(day))
+        # Set the times apart outright rather than trusting the clock.
+        for path in tmp_path.rglob("*.json"):
+            if day.encode() in path.read_bytes():
+                os.utime(path, (1_000_000 - age, 1_000_000 - age))
+    backend = Counting(tmp_path)
+    limited = App(backend, {"j": First().then(Second()).then(Third())})
+
+    found = limited.status("j", limit=2)
+
+    assert sorted(s.params["day"] for s in found) == ["middle", "newest"]
+    assert backend.reads == 6  # three Stages of two Instances
+
+
+def test_cli_limit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for day in "abc":
+        app(tmp_path).run("j", Params(day))
+
+    app(tmp_path).main(["status", "j", "--limit", "2"])
+    out = capsys.readouterr().out
+    assert out.count("done ") == 2 and "2 of 3 Instances" in out
+
+    app(tmp_path).main(["status", "j", "--limit", "0"])
+    out = capsys.readouterr().out
+    assert out.count("done ") == 3 and "Instances" not in out
+
+    with pytest.raises(SystemExit):
+        app(tmp_path).main(["status", "j", "--limit", "-1"])
