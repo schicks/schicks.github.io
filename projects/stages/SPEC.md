@@ -4,8 +4,11 @@ Terms are defined in [GLOSSARY.md](./GLOSSARY.md). This replaces Airflow for lon
 
 ## Layers
 
-1. **Persisted dataclass.** A small primitive that only saves and loads a dataclass through a backend.
-2. **Stage.** Built on the primitive. A Stage is itself the persisted dataclass, so its persisted form is its Stage Record.
+Each layer is separable from the ones above it.
+
+1. **Persisted dataclass.** Saves and loads one dataclass through a backend.
+2. **Stage.** Declares work and composes it. It knows nothing about storage.
+3. **App.** Takes named Jobs and a backend, runs them with skipping and resuming, and gives them a command line. It stores each Stage's Stage Record as a persisted dataclass.
 
 ## Stages
 
@@ -17,15 +20,17 @@ class Stage(Generic[Params, In, Out]):  # Params is contravariant
     def then(self, nxt: Stage[Params, Out, Next]) -> Stage[Params, In, Next]: ...
 ```
 
+- `run()` does nothing by default, which is only valid where the Output is `None`.
+- The App reads the Params and Output types from `run()`'s annotations, so a Stage it runs needs concrete ones.
 - `a.then(b)` returns a Stage whose `run()` only calls `a` and `b`. A Job is a Stage, registered under an explicit name.
 - Composition is linear, so every Job is a flat chain of uncomposed Stages, and a sub-chain is an ordinary value that can be reused. There is no messaging and no shared state.
 - `b` may ask less of Params than `a` provides, never more, and the composed Stage takes `a`'s Params. So grouping can matter: a sub-chain headed by a Stage with narrow Params cannot take a later Stage that needs more.
 - A Stage sees exactly the previous Output. To keep earlier data available, a Stage carries it forward, for example by returning `After(prefix, value)`.
-- A Stage may store any fields it likes as Progress, save them while running and read them on restart. Fan-out and its recovery are the Stage's responsibility.
+- A Stage's dataclass fields are its Progress: it may `save()` them while running and reads them on restart. Anything that configures a Job belongs in Params. Fan-out and its recovery are the Stage's responsibility.
 
 ## Stage Record
 
-Each uncomposed Stage has one, and a composed Stage has none. A Stage is itself the persisted dataclass.
+Each uncomposed Stage has one, and a composed Stage has none.
 
 | Field       | Meaning                                          |
 | ----------- | ------------------------------------------------ |
@@ -35,7 +40,7 @@ Each uncomposed Stage has one, and a composed Stage has none. A Stage is itself 
 | output      | set when the Stage completes                     |
 | progress    | the Stage's own fields                           |
 
-The address is `{job}/{params_hash}/{stage}`. A Stage's name comes from its class name, so two Stages of one class in a Job is an error when the Job loads. A Job is done when all its Stages are. An `After` Output should save only its new value, so records do not repeat the history.
+The address is `{job}/{params_hash}/{stage}`. A Stage's name comes from its class name, so two Stages of one class in a Job is an error when the Job loads. A Job is done when all its Stages are. An `After(prefix, value)` Output saves only the value, so records do not repeat the history. Params cannot contain sets, which have no stable order to hash.
 
 ## Execution
 
@@ -50,15 +55,18 @@ One Fingerprint covers the whole Job: its chain of Stages (names and order) and 
 ## Backends and command line
 
 - Storage sits behind a backend interface with conditional writes. S3 is the real one. A local filesystem one lets a Job run as a script and must reject stale writes the same way.
-- One entry point holds many Jobs: `python main.py run <job> --params '{…}'`.
+- One App holds many Jobs: `python main.py run <job> --params '{…}'`.
 
 ## Out of scope
 
 Resetting Stages, scheduling, retry policy, alerting, a UI, per-Job resources or secrets, and an infrastructure manifest. The chain stays statically declared so a manifest can be generated later.
 
+## Not built yet
+
+- The S3 backend.
+- Deployment to ECS or AWS Batch.
+
 ## To settle while building
 
 - Ergonomics of carrying data forward: reading far back is positional (`prefix.prefix.output`), and the types grow with the distance.
-- Whether `Stage` provides a default no-op `run()`, which only type-checks where there is nothing to return.
-- How Params are serialised before hashing.
-- What exactly goes into the Fingerprint.
+- The Fingerprint is taken from the types' JSON schema, so renaming a persisted dataclass changes it.

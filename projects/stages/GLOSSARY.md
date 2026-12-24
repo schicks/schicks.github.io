@@ -8,6 +8,9 @@ A library for long-running, mostly IO-bound jobs made of **Stages** that run in 
 A named definition of work, which is itself a **Stage**.
 _Avoid_: DAG, pipeline, workflow
 
+**App**:
+A set of **Jobs** together with where their **Stage Records** are kept.
+
 **Params**:
 The input values that, together with the **Job**, identify an **Instance**.
 
