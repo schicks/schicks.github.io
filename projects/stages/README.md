@@ -9,6 +9,9 @@ pytest && mypy && pyright
 
 CRASH_AFTER=2 python examples/export.py run export --params '{"day": "2026-01-01"}'
 python examples/export.py run export --params '{"day": "2026-01-01"}'
+
+python examples/export.py status export
+python examples/export.py status export --params '{"day": "2026-01-01"}'
 ```
 
 | Module         | What it does                                  | Knows about |
@@ -18,6 +21,7 @@ python examples/export.py run export --params '{"day": "2026-01-01"}'
 | `s3.py`        | the same `Backend` on a bucket                | backends    |
 | `persisted.py` | saves and loads one dataclass                 | backends    |
 | `runner.py`    | skipping, resuming, Fingerprints              | all of those |
+| `status.py`    | reads records back, without writing           | runner      |
 | `app.py`       | Jobs on a backend, with a command line        | runner      |
 
 ## Deploying

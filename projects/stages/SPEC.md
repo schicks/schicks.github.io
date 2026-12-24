@@ -39,6 +39,8 @@ Each uncomposed Stage has one, and a composed Stage has none.
 | fingerprint | see below                                        |
 | output      | set when the Stage completes                     |
 | progress    | the Stage's own fields                           |
+| params      | the Instance's Params, readable                   |
+| times       | when the Stage first started and was last written |
 
 The address is `{job}/{params_hash}/{stage}`. A Stage's name comes from its class name, so two Stages of one class in a Job is an error when the Job loads. A Job is done when all its Stages are. An `After(prefix, value)` Output saves only the value, so records do not repeat the history. Params cannot contain sets, which have no stable order to hash.
 
@@ -56,6 +58,12 @@ One Fingerprint covers the whole Job: its chain of Stages (names and order) and 
 
 - Storage sits behind a backend interface with conditional writes. S3 is the real one. A local filesystem one lets a Job run as a script and rejects stale writes the same way. S3 is the `s3` extra, using `If-Match` and `If-None-Match` on each write.
 - One App holds many Jobs: `python main.py run <job> --params '{…}'`.
+
+## Status
+
+`status <job>` lists every Instance with persisted records, and `--params` shows one Instance's Stages. It only reads, and knows nothing of what is running: an unfinished Stage is `incomplete`, whether it is running or dead. An Instance written by a differently shaped Job is `outdated`.
+
+The history is per Stage, not per Run: how often each Stage started, when it first did and when it was last written. A Run that skips everything leaves no trace.
 
 ## Out of scope
 

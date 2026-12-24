@@ -23,6 +23,14 @@ aws batch submit-job --job-name export-2026-01-01 --job-queue YOUR_QUEUE \
   --parameters '{"params": "{\"day\": \"2026-01-01\"}"}'
 ```
 
+To see how Jobs are getting on, run the CLI anywhere that can read the bucket:
+
+```sh
+STAGES_ROOT=s3://BUCKET/stages python examples/export.py status export
+```
+
+It shows what has been persisted, not what Batch is running.
+
 - **Params** are the whole JSON string, fixed at submission, so every attempt works on the same Instance.
 - **Retries:** a failed or killed attempt is run again, up to three in all, and skips finished Stages. Exit code 2, a bad command line, is not retried.
 - **Timeout:** each attempt gets an hour. Raise it for longer Jobs.
